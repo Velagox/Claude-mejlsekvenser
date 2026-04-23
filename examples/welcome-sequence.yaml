@@ -1,0 +1,34 @@
+name: welcome
+description: Tre steg för nya leads från HubSpot.
+stop_on_reply: true
+stop:
+  on_reply: true
+  on_unsubscribe: true
+  on_bounce: true
+steps:
+  - id: intro
+    delay: 0h
+    subject: "Hej {{ firstName }}!"
+    body_text: |
+      Hej {{ firstName }},
+
+      Kul att {{ company }} är nyfikna på oss. Säg till om du vill att jag
+      skickar en kort sammanfattning av hur vi brukar jobba med bolag som ert.
+
+      Vänliga hälsningar,
+      Teamet
+  - id: followup
+    delay: 2d
+    subject: "Följer upp kring {{ company }}"
+    body_html: |
+      <p>Hej {{ firstName }},</p>
+      <p>Följer upp mitt tidigare mejl — hur ser veckan ut på {{ company }}?</p>
+      <p>Vill du ha ett kort samtal på 15 minuter?</p>
+  - id: final
+    delay: 5d
+    subject: "Sista knuffen"
+    body_text: |
+      Hej igen {{ firstName }},
+
+      Jag släpper tråden efter det här mejlet — hör av dig om det finns intresse
+      längre fram. Allt gott till er på {{ company }}.
