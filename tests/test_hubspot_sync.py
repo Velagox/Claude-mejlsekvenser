@@ -149,3 +149,38 @@ def test_contact_from_api_truthy_variants():
     assert c2.opted_out is True
     c3 = Contact.from_api({"id": "1", "properties": {}})
     assert c3.opted_out is False
+
+
+@respx.mock
+def test_list_contact_lists_returns_name_and_id(client: HubSpotClient):
+    respx.post(f"{HUBSPOT_BASE}/crm/v3/lists/search").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "lists": [
+                    {
+                        "listId": "42",
+                        "name": "Hot leads",
+                        "processingType": "DYNAMIC",
+                        "additionalProperties": {"hs_list_size": 17},
+                    },
+                    {
+                        "listId": "77",
+                        "name": "Nyhetsbrev",
+                        "processingType": "MANUAL",
+                        "additionalProperties": {"hs_list_size": 240},
+                    },
+                ]
+            },
+        )
+    )
+    got = client.list_contact_lists(limit=50)
+    assert len(got) == 2
+    assert got[0] == {
+        "id": "42",
+        "name": "Hot leads",
+        "size": 17,
+        "processing_type": "DYNAMIC",
+    }
+    assert got[1]["name"] == "Nyhetsbrev"
+    assert got[1]["size"] == 240

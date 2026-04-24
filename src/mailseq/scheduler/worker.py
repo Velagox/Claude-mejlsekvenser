@@ -18,6 +18,7 @@ from ..models import (
 from ..providers.hubspot import Contact
 from ..sequences.schema import Sequence
 from ..sequences.templating import build_context, render_html, render_text
+from .pacing import PacingPolicy
 from .queue import due_jobs, enqueue_run
 from .rate_limit import DailyQuota
 
@@ -38,8 +39,11 @@ def enqueue_sequence_run(
     *,
     dry_run: bool,
     account: str = "default",
+    pacing: PacingPolicy | None = None,
 ) -> int:
-    return enqueue_run(sequence, contacts, dry_run=dry_run, account=account)
+    return enqueue_run(
+        sequence, contacts, dry_run=dry_run, account=account, pacing=pacing
+    )
 
 
 def render_step_email(sequence: Sequence, step_id: str, contact_props: dict) -> RenderedEmail:

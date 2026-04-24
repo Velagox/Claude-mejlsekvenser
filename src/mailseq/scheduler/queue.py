@@ -17,6 +17,7 @@ from ..models import (
 )
 from ..providers.hubspot import Contact
 from ..sequences.schema import Sequence
+from .pacing import PacingPolicy
 
 
 @dataclass
@@ -36,8 +37,16 @@ def enqueue_run(
     *,
     dry_run: bool,
     account: str = "default",
+    pacing: PacingPolicy | None = None,
 ) -> int:
     contacts_list = list(contacts)
+    active = [c for c in contacts_list if not c.opted_out]
+    now = datetime.now(timezone.utc)
+    if pacing is None:
+        first_step_times = [now] * len(active)
+    else:
+        first_step_times = pacing.schedule(len(active), start=now)
+
     with session_scope() as sess:
         run = SequenceRun(
             sequence_name=sequence.name,
@@ -49,13 +58,7 @@ def enqueue_run(
         sess.add(run)
         sess.flush()
 
-        now = datetime.now(timezone.utc)
-        cumulative = now
-        step_offsets: list[datetime] = []
-        for step in sequence.steps:
-            cumulative = cumulative + step.delay
-            step_offsets.append(cumulative)
-
+        active_idx = 0
         for contact in contacts_list:
             if contact.opted_out:
                 cs = ContactState(
@@ -77,14 +80,24 @@ def enqueue_run(
             )
             sess.add(cs)
             sess.flush()
+
+            contact_first = first_step_times[active_idx]
+            active_idx += 1
+            cumulative = contact_first
             for idx, step in enumerate(sequence.steps):
+                if idx == 0:
+                    scheduled = contact_first + step.delay
+                    cumulative = scheduled
+                else:
+                    cumulative = cumulative + step.delay
+                    scheduled = cumulative
                 sess.add(
                     EnqueuedJob(
                         run_id=run.id,
                         contact_state_id=cs.id,
                         step_id=step.id,
                         step_index=idx,
-                        scheduled_at=step_offsets[idx],
+                        scheduled_at=scheduled,
                         status=JobStatus.PENDING,
                     )
                 )

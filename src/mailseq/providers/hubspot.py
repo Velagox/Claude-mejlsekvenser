@@ -125,6 +125,35 @@ class HubSpotClient:
             )
         return resp
 
+    def list_contact_lists(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        offset = 0
+        page_size = min(limit, 50)
+        while len(out) < limit:
+            body = {
+                "count": page_size,
+                "offset": offset,
+                "processingTypes": ["MANUAL", "DYNAMIC"],
+                "additionalProperties": [],
+            }
+            resp = self._request("POST", "/crm/v3/lists/search", json=body)
+            data = resp.json()
+            batch = [
+                {
+                    "id": item.get("listId") or item.get("id"),
+                    "name": item.get("name", ""),
+                    "size": item.get("additionalProperties", {}).get("hs_list_size")
+                    or item.get("metaData", {}).get("size"),
+                    "processing_type": item.get("processingType") or item.get("listType"),
+                }
+                for item in data.get("lists", [])
+            ]
+            out.extend(batch)
+            if not batch or len(batch) < page_size:
+                break
+            offset += page_size
+        return out[:limit]
+
     def fetch_contacts(
         self,
         *,
